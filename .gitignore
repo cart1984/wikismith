@@ -12,4 +12,5 @@ build/
 # Your own Docker setup (see the README, step 2b)
 .env
 ssh/
+certs/
 compose.override.yaml

@@ -24,7 +24,7 @@ def base_url(vault: Vault) -> Iterator[str]:
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]
     server = uvicorn.Server(
-        uvicorn.Config(http_app(build_server(vault, warm=False), TOKEN, "127.0.0.1"), port=port, log_level="warning")
+        uvicorn.Config(http_app(build_server(vault, warm=False), TOKEN), port=port, log_level="warning")
     )
     thread = threading.Thread(target=server.run, daemon=True)
     thread.start()
@@ -62,7 +62,7 @@ def test_failing_health_answers_503(vault: Vault) -> None:
 
     server = build_server(vault, warm=False)
     HEALTH[server] = lambda: {"vault": "unreadable", "index": "building", "status": "failing"}
-    with TestClient(http_app(server, TOKEN, "127.0.0.1")) as client:  # type: ignore[arg-type]
+    with TestClient(http_app(server, TOKEN), base_url="http://127.0.0.1:8765") as client:  # type: ignore[arg-type]
         assert client.get("/healthz").status_code == 503
 
 

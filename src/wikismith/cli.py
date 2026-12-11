@@ -28,11 +28,14 @@ def cmd_serve(args: argparse.Namespace) -> int:
     if args.transport == "stdio":
         server.run("stdio")
         return 0
-    from wikismith.httpserve import check_token, serve_http
+    from wikismith.hosts import check_trusted_proxies, parse_public_urls
+    from wikismith.httpserve import PUBLIC_URL_SETTING, check_token, serve_http
 
     token = os.environ.get("WIKISMITH_TOKEN") or None
-    check_token(args.host, token, args.no_auth)
-    serve_http(server, args.host, args.port, token)
+    public_urls = parse_public_urls(args.public_url or os.environ.get(PUBLIC_URL_SETTING, ""), PUBLIC_URL_SETTING)
+    trusted = check_trusted_proxies(args.trusted_proxies, "WIKISMITH_TRUSTED_PROXIES")
+    check_token(args.host, token, args.no_auth, public_urls)
+    serve_http(server, args.host, args.port, token, public_urls, trusted)
     return 0
 
 
@@ -247,6 +250,20 @@ def build_parser() -> argparse.ArgumentParser:
         help="default: $WIKISMITH_PORT or 8765",
     )
     serve.add_argument("--no-auth", action="store_true", help="allow HTTP without a token, on loopback only")
+    serve.add_argument(
+        "--public-url",
+        action="append",
+        metavar="URL",
+        help="an address the HTTP server is reached at besides its IP and localhost, e.g. through a proxy: "
+        "https://wiki.example.com (repeat for several; default: $WIKISMITH_PUBLIC_URL, comma-separated)",
+    )
+    serve.add_argument(
+        "--trusted-proxies",
+        default=os.environ.get("WIKISMITH_TRUSTED_PROXIES") or "127.0.0.1",
+        metavar="ADDRESSES",
+        help="proxies whose X-Forwarded-For/-Proto headers are believed: IPs or networks, comma-separated, or * "
+        "(default: $WIKISMITH_TRUSTED_PROXIES or 127.0.0.1)",
+    )
     serve.set_defaults(func=cmd_serve)
 
     check = sub.add_parser("check", help="run the mechanical vault checks")
